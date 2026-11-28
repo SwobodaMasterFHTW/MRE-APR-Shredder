@@ -14,7 +14,7 @@
 #define SHM_FORMAT_VERSION 1u
 
 
-//Odometry Data struct
+// Odometry data struct
 // Author: Severin
 struct Pose
 {
@@ -37,6 +37,27 @@ struct OdomData
     bool active = 0; // Connection status
     uint64_t timestamp = 0; // Last active message timestamp
     uint64_t sequence_counter = 0; // Total number of processed messages
+};
+
+// Scan Data struct
+// Author: Clara
+struct ScanData
+{
+    uint32_t seq = 0;
+
+    double angle_min = 0.0;
+    double angle_max = 0.0;
+    double angle_increment = 0.0;
+
+    double range_min = 0.0;
+    double range_max = 0.0;
+
+    double ranges[360] = {};
+    double intensities[360] = {};
+
+    int count = 0;
+
+    char frame_id[32] = {};
 };
 
 //Goal Pose

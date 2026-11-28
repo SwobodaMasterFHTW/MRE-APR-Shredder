@@ -1,3 +1,5 @@
+// Scan Parser Program
+// Clara
 
 #include <iostream>
 #include <string>
@@ -18,6 +20,8 @@
 
 #include <nlohmann/json.hpp>
 
+#include "shared_data.h" // Include the scan data struct
+
 using json = nlohmann::json;
 
 
@@ -36,30 +40,6 @@ const std::string END_MARKER = "___END___";
 
 const char* SHM_NAME = "/scan";
 const char* SEM_NAME = "/scan_sem";
-
-
-// --------------------------------------------------
-// Scan-Datenstruktur
-// --------------------------------------------------
-
-struct ScanData
-{
-    uint32_t seq = 0;
-
-    double angle_min = 0.0;
-    double angle_max = 0.0;
-    double angle_increment = 0.0;
-
-    double range_min = 0.0;
-    double range_max = 0.0;
-
-    double ranges[MAX_MEASUREMENTS] = {};
-    double intensities[MAX_MEASUREMENTS] = {};
-
-    int count = 0;
-
-    char frame_id[32] = {};
-};
 
 
 // --------------------------------------------------

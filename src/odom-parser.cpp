@@ -1,5 +1,5 @@
 // Odom Parser Program
-// Severin Swoboda
+// Severin
 
 // Based on sample program by: Lucas Muster
 // Description sample code: Simple TCP client using sockets. Connects to server, sends message, and receives response.
@@ -82,7 +82,7 @@ int tcp_connect(const sockaddr_in& server_addr) {
 
         // Close, wait, increase wait time, then try again
         close(sock);
-        if (!running) break;
+        if (!running) break; // check if interrupted
 
         sleep(wait_time);
 

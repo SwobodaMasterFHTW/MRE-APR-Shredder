@@ -2,6 +2,7 @@
 # Severin Swoboda
 
 ./odom-parser &
+./scan-parser &
 ./manual-control &
 ./control &
 
