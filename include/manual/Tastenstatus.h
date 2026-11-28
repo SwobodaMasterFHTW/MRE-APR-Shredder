@@ -11,9 +11,6 @@ struct Tastenstatus
     bool d=false;
     bool e=false;
     bool q=false;
-    bool m=false;
-    bool h=false;
-    bool f=false;
     bool ShiftLinks=false;
     bool ShiftRechts=false;
     bool Leertaste=false;
