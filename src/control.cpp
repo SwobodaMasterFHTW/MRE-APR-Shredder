@@ -1,3 +1,5 @@
+ // Author: David
+
 #include <iostream>
 #include <cmath>
 #include <algorithm>

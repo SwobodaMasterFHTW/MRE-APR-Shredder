@@ -51,10 +51,8 @@ struct GoalPose
 
 struct ManualControl
 {
-
     double Manual_linear_x = 0; 
     double Manual_angular_z = 0;
-
 };
 
 
