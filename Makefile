@@ -1,9 +1,31 @@
 CXX = g++
-CXXFLAGS = -std=c++17 -g -O0 -Wall -Wextra -pthread
-all: control test_tools
-control: control.cpp shared_data.h
-	$(CXX) $(CXXFLAGS) control.cpp -o control
-test_tools: test_tools.cpp shared_data.h
-	$(CXX) $(CXXFLAGS) test_tools.cpp -o test_tools
+CXXFLAGS = -std=c++17 -g -O0 -Wall -Wextra -pthread -Iinclude -Iinclude/manual
+
+all: control manual-control odom-parser
+
+control: src/control.cpp include/shared_data.h
+	$(CXX) $(CXXFLAGS) src/control.cpp -o control
+
+manual-control: src/manual-control.cpp \
+				src/classes/Tastatur.cpp \
+				src/classes/Steuerung.cpp \
+				include/manual/Tastenstatus.h \
+				include/manual/Tastatur.h \
+				include/manual/Steuerung.h \
+				include/manual/Fahrbefehl.h \
+				include/manual/Betriebsmodus.h \
+				include/shared_data.h
+	$(CXX) $(CXXFLAGS) src/manual-control.cpp \
+						src/classes/Tastatur.cpp \
+						src/classes/Steuerung.cpp \
+						-o manual-control
+
+
+odom-parser: src/odom-parser.cpp include/shared_data.h
+	$(CXX) $(CXXFLAGS) src/odom-parser.cpp -o odom-parser
+
+# test_tools: src/test_tools.cpp include/shared_data.h
+# 	$(CXX) $(CXXFLAGS) src/test_tools.cpp -o test_tools
+
 clean:
-	rm -f control test_tools
+	rm -f control manual-control odom-parser

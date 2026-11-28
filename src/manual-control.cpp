@@ -12,12 +12,12 @@
 #include <semaphore.h>
 #include <unistd.h>
 
+#include "shared_data.h"
 #include "Tastenstatus.h"
 #include "Tastatur.h"
 #include "Steuerung.h"
 #include "Fahrbefehl.h"
 #include "Betriebsmodus.h"
-#include "shared_data.h"
 
 static volatile sig_atomic_t g_stop = 0;
 static void on_signal(int) { g_stop = 1; }

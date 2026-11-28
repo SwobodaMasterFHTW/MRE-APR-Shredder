@@ -62,24 +62,28 @@ int tcp_connect(const sockaddr_in& server_addr) {
 
         // Check if socket creation was successful
         if (sock < 0) {
-            std::cerr << "Odometry Error: Socket creation failed\n";
+            std::cerr << "[Odometry] Error: Socket creation failed\n";
             sleep(wait_time);
             continue;
         }
+        else
+            std::cerr << "[Odometry] Message: Socket created, attempting TCP connection\n";
 
         // Try to connect, exit if successful
         if (connect(sock, (const sockaddr*)&server_addr,
                     sizeof(server_addr)) == 0) {
 
-            std::cout << "Odometry Message: TCP connection successful\n";
+            std::cout << "[Odometry] Message: TCP connection successful\n";
             return sock;
         }
 
-        std::cerr << "Odometry Error: TCP connect failed\n"
+        std::cerr << "[Odometry] Error: TCP connect failed\n"
                   << "\tAttempting reconnect in " << wait_time << " seconds\n";
 
         // Close, wait, increase wait time, then try again
         close(sock);
+        if (!running) break;
+
         sleep(wait_time);
 
         if (wait_time < 60)
@@ -95,8 +99,10 @@ int main() {
     //
 
     // Register shutdown handlers, ready to overwrite 'running' variable
-    std::signal(SIGINT, signal_handler);
-    std::signal(SIGTERM, signal_handler);
+    struct sigaction sa{};
+    sa.sa_handler = signal_handler;
+    sigaction(SIGINT, &sa, nullptr);
+    sigaction(SIGTERM, &sa, nullptr);
 
     // TCP connection setup
     int sock = -1;
@@ -108,7 +114,7 @@ int main() {
 
     // Convert IPv4 address from text to binary
     if (inet_pton(AF_INET, IP.c_str(), &server_addr.sin_addr) <= 0) {
-        std::cerr << "Odometry Error: Invalid address\n";
+        std::cerr << "[Odometry] Error: Invalid address\n";
         return 1;
     }
 
@@ -121,12 +127,12 @@ int main() {
 
     // Error flag
     if (shm_fd < 0) {
-        std::cerr << "Odometry Error: Shared memory failed\n";
+        std::cerr << "[Odometry] Error: Shared memory failed\n";
         return 1;
     }
 
     if (ftruncate(shm_fd, sizeof(OdomData)) == -1) {
-        std::cerr << "Odometry Error: Shared memory sizing failed\n";
+        std::cerr << "[Odometry] Error: Shared memory sizing failed\n";
         close(shm_fd);
         return 1;
     }
@@ -151,11 +157,11 @@ int main() {
 
     // Error flags
     if (mutex == SEM_FAILED) {
-        std::cerr << "Odometry Error: Semaphore failed to open\n";
+        std::cerr << "[Odometry] Error: Semaphore failed to open\n";
         return 1;
     } 
     else if (current_odom == MAP_FAILED) {
-        std::cerr << "Odometry Error: Mapping of shared memory failed\n";
+        std::cerr << "[Odometry] Error: Mapping of shared memory failed\n";
         return 1;
     }
 
@@ -220,11 +226,11 @@ int main() {
                 sem_post(mutex);
 
                 // Print pose data
-                std::cout << "Odometry Position: X " << current_odom->pose.position[0]
+                std::cout << "[Odometry] Position: X " << current_odom->pose.position[0]
                             << ", Y " << current_odom->pose.position[1]
                             << ", Z " << current_odom->pose.position[2] << "\n";
 
-                std::cout << "Odometry Orientation: X " << current_odom->pose.orientation[0]
+                std::cout << "[Odometry] Orientation: X " << current_odom->pose.orientation[0]
                             << ", Y " << current_odom->pose.orientation[1]
                             << ", Z " << current_odom->pose.orientation[2] 
                             << ", W " << current_odom->pose.orientation[3] << "\n";
@@ -234,7 +240,7 @@ int main() {
             }
             // Else break, to then prepare for reconnect
             else {
-                std::cerr << "Odometry Error: TCP disconnected or read failed\n";
+                std::cerr << "[Odometry] Error: TCP disconnected or read failed\n";
                 break;
             }
         }
@@ -248,20 +254,20 @@ int main() {
     }
 
     // Final cleanup in case of shutdown
-    std::cout << "Odometry Message: Shutdown detected, starting cleanup\n";
+    std::cout << "[Odometry] Message: Shutdown detected, starting cleanup\n";
 
     // Update message status
     sem_wait(mutex);
     current_odom->active = false;
     sem_post(mutex);
 
-    // Close socket, descriptor and semaphore, release descriptor
+    // Close socket, mapping and semaphore, release descriptor
     close(sock);
     munmap(current_odom, sizeof(OdomData));
     close(shm_fd);
     sem_close(mutex);
 
-    std::cout << "Odometry Message: Cleanup complete, exiting\n";
+    std::cout << "[Odometry] Message: Cleanup complete, exiting\n";
 
     return 0;
 }
