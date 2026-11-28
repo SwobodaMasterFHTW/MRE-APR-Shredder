@@ -17,7 +17,6 @@
 #include "Tastatur.h"
 #include "Steuerung.h"
 #include "Fahrbefehl.h"
-#include "Betriebsmodus.h"
 
 static volatile sig_atomic_t g_stop = 0;
 static void on_signal(int) { g_stop = 1; }
@@ -29,6 +28,8 @@ int main()
         // --- Signal-Handler ---
         signal(SIGINT, on_signal);
         signal(SIGTERM, on_signal);
+
+        Tastatur Tast;
 
         // --- SHM + Semaphore anlegen (Ali ist Writer!) ---
         shm_unlink(SHM_MANUAL_NAME);          // alte Reste weg (falls vorhanden)
@@ -69,10 +70,8 @@ int main()
         std::cout << "[Manual] /manual angelegt. Tastatur bereit.\n";
 
         // --- Alis bestehende Klassen ---
-        Tastatur Tast;
         Steuerung Steu;
         Tastenstatus Status;
-        Betriebsmodus Modus = Betriebsmodus::Manuel;
 
         while (!g_stop)
         {
@@ -84,23 +83,8 @@ int main()
                 break;
             }
 
-            if (Status.m) Modus = Betriebsmodus::Manuel;
-            else if (Status.h) Modus = Betriebsmodus::Halbautonom;
-            else if (Status.f) Modus = Betriebsmodus::Fullautonom;
-
-            Fahrbefehl Befehl{};
-            switch (Modus)
-            {
-                case Betriebsmodus::Manuel:
-                    Steu.Aktualisieren(Status);
-                    Befehl = Steu.GetBefehl();
-                    break;
-                case Betriebsmodus::Halbautonom:
-                case Betriebsmodus::Fullautonom:
-                    Steu.Stop();
-                    Befehl = Steu.GetBefehl();
-                    break;
-            }
+            Steu.Aktualisieren(Status);
+            const Fahrbefehl Befehl = Steu.GetBefehl();
 
             // Sicherheitscheck (wie bei Ali)
             if (!std::isfinite(Befehl.Fahrgeschwindigkeit) ||
