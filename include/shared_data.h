@@ -14,7 +14,8 @@
 #define SHM_FORMAT_VERSION 1u
 
 
-//Odom
+//Odometry Data struct
+// Author: Severin
 struct Pose
 {
     double position[3] = {0,0,0};
@@ -32,6 +33,10 @@ struct OdomData
     Pose pose;
     Twist twist;
     char frame_id[32] = "odom";
+
+    bool active = 0; // Connection status
+    uint64_t timestamp = 0; // Last active message timestamp
+    uint64_t sequence_counter = 0; // Total number of processed messages
 };
 
 //Goal Pose

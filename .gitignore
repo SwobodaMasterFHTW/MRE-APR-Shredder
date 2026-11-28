@@ -70,6 +70,6 @@ Testing/
 .vscode
 /src/odom-parser
 
-# Odom-test files
+# Test/dummy files
 src/mock-port.py
 src/odom-reader.cpp

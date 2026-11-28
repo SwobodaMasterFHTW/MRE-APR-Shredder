@@ -15,7 +15,7 @@
 #include <sys/mman.h>
 #include <semaphore.h>
 #include <unistd.h>
-#include "odom_data.h" // Include the odometry data struct
+#include "shared_data.h" // Include the odometry data struct
 
 
 // Shutdown flag
