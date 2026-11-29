@@ -13,7 +13,6 @@ manual-control: src/manual-control.cpp \
 				include/manual/Tastatur.h \
 				include/manual/Steuerung.h \
 				include/manual/Fahrbefehl.h \
-				include/manual/Betriebsmodus.h \
 				include/shared_data.h
 	$(CXX) $(CXXFLAGS) src/manual-control.cpp \
 						src/classes/Tastatur.cpp \
