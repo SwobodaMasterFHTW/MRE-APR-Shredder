@@ -1,4 +1,6 @@
  // Author: David
+// Module: Control
+// This module implements the control logic for a robot, including reading odometry data, goal poses, and manual control inputs from shared memory, calculating motion commands, and sending them to the robot via TCP/IP.
 
 #include <iostream>
 #include <cmath>
@@ -44,6 +46,12 @@ sem_t* mutex_manual = nullptr; //Semaphore für Shared Memory Bereich Manual
 OdomData* shm_odom = nullptr; //Shared Memory Bereich Odom
 GoalPose* shm_goal = nullptr; //Shared Memory Bereich Goal
 ManualControl* shm_manual = nullptr; //Shared Memory Bereich Manual
+
+//Funktionen zum Öffnen von Semaphoren und Shared Memory Bereichen mit Wiederholungsversuchen
+sem_t*      try_open_semaphore(const char*, int, int);
+int         try_open_shared_memory(const char*, int, int);
+template<typename T>
+T* Try_map_shared_memory(int, size_t, int, int);
 
 //TCP/IP Variablen
 int TCPsock = -1; //Socket für TCP/IP Verbindung zum Roboter
@@ -167,78 +175,34 @@ int opensemaphore() {
     //Shared Memory und Semaphore initialisieren
     //-------------------------------------------------------
     
-    mutex_odom = sem_open("/odom_sem", 0);   // 0 = existiert schon
-    mutex_goal = sem_open("/goal_sem", 0);   // 0 = existiert schon
-    mutex_manual = sem_open("/manual_sem", 0); // 0 = existiert schon
+    mutex_goal = try_open_semaphore(SEM_GOAL_NAME, 10, 1000);   // 5 Versuche, 100ms warten
+    if (mutex_goal == SEM_FAILED) return 1;
 
-    //Fehlermeldung, wenn sem_open fehlschlägt und return
-    if (mutex_odom == SEM_FAILED) {
-    perror("sem_open /odom_sem");
-    return 1;
-    }
+    mutex_manual = try_open_semaphore(SEM_MANUAL_NAME, 10, 1000); // 5 Versuche, 100ms warten
+    if (mutex_manual == SEM_FAILED) return 1;
 
-    if (mutex_goal == SEM_FAILED) {
-    perror("sem_open /goal_sem");
-    return 1;
-    }
+    mutex_odom = try_open_semaphore(SEM_ODOM_NAME, 10, 1000);   // 5 Versuche, 100ms warten
+    if (mutex_odom == SEM_FAILED) return 1;
 
-    if (mutex_manual == SEM_FAILED) {
-    perror("sem_open /manual_sem");
-    return 1;
-    }
+    int fd_goal = try_open_shared_memory(SHM_GOAL_NAME, 10, 1000); // 5 Versuche, 100ms warten
+    if (fd_goal == -1) return 1;
 
-    //Nummer SHM
-    int fd_odom = shm_open("/odom", O_RDWR, 0666);
-    int fd_goal = shm_open("/goal", O_RDWR, 0666);
-    int fd_manual = shm_open("/manual", O_RDWR, 0666);
+    int fd_manual = try_open_shared_memory(SHM_MANUAL_NAME, 10, 1000); // 5 Versuche, 100ms warten
+    if (fd_manual == -1) return 1;
 
-    //Fehlermeldung, wenn shm_open fehlschlägt und return
-    if (fd_odom == -1) {
-        perror("shm_open /odom");
-        return 1;
-    }
-
-    if (fd_goal == -1) {
-        perror("shm_open /goal");
-
-        return 1;
-    }   
-
-        if (fd_manual == -1) {
-        perror("shm_open /manual");
-
-        return 1;
-    }   
+    int fd_odom = try_open_shared_memory(SHM_ODOM_NAME, 10, 1000); // 5 Versuche, 100ms warten
+    if (fd_odom == -1) return 1;
+ 
 
     //Mappe den Shared Memory Bereich in den Adressraum des Prozesses
-    shm_odom = (OdomData*) mmap(NULL, sizeof(OdomData), PROT_READ , MAP_SHARED, fd_odom, 0);
-    shm_goal = (GoalPose*) mmap(NULL, sizeof(GoalPose), PROT_READ , MAP_SHARED, fd_goal, 0);
-    shm_manual = (ManualControl*) mmap(NULL, sizeof(ManualControl), PROT_READ , MAP_SHARED, fd_manual, 0);
+    shm_odom = Try_map_shared_memory<OdomData>(fd_odom, sizeof(OdomData), 10, 1000); // 5 Versuche, 100ms warten
+    if (shm_odom == nullptr) return 1;
 
-    
-    //Fehlermeldung, wenn mmap fehlschlägt und return
-    if (shm_odom == MAP_FAILED) {
-        perror("mmap /odom");
-        close(fd_odom);
-        close(fd_goal);
-        return 1;
-    }
+    shm_goal = Try_map_shared_memory<GoalPose>(fd_goal, sizeof(GoalPose), 10, 1000); // 5 Versuche, 100ms warten
+    if (shm_goal == nullptr) return 1;
 
-
-    if (shm_goal == MAP_FAILED) {
-        perror("mmap /goal");
-        close(fd_odom);
-        close(fd_goal);
-        return 1;
-    }   
-    
-    if (shm_manual == MAP_FAILED) {
-        perror("mmap /manual");
-        close(fd_odom);
-        close(fd_goal);
-        close(fd_manual);
-        return 1;
-    }
+    shm_manual = Try_map_shared_memory<ManualControl>(fd_manual, sizeof(ManualControl), 10, 1000); // 5 Versuche, 100ms warten
+    if (shm_manual == nullptr) return 1;
 
 
     close(fd_odom); //Schließe den File Descriptor, da er nicht mehr benötigt wird
@@ -247,6 +211,70 @@ int opensemaphore() {
     //-------------------------------------------------------
 
     return 0;
+
+}
+
+sem_t* try_open_semaphore(const char* name, int try_count, int wait_time_ms) {
+
+    for (int i = 0; i < try_count; ++i) {
+
+        sem_t* sem = sem_open(name, 0);
+        if (sem != SEM_FAILED) {
+
+            return sem; // Successfully opened the semaphore
+
+        }
+
+        std::cerr << "Failed to open semaphore " << name << ": " << strerror(errno) << ". Retrying in " << wait_time_ms << " ms..." << std::endl;
+        usleep(wait_time_ms * 1000); // Wait before retrying
+
+    }
+
+    std::cerr << "Failed to open semaphore " << name << " after " << try_count << " attempts." << std::endl;
+    return SEM_FAILED; // Failed to open the semaphore after multiple attempts
+
+}
+
+int try_open_shared_memory(const char* name, int try_count, int wait_time_ms) {
+
+    for (int i = 0; i < try_count; ++i) {
+
+        int fd = shm_open(name, O_RDWR, 0666);
+        if (fd != -1) {
+
+            return fd; // Successfully opened the shared memory
+
+        }
+
+        std::cerr << "Failed to open shared memory " << name << ": " << strerror(errno) << ". Retrying in " << wait_time_ms << " ms..." << std::endl;
+        usleep(wait_time_ms * 1000); // Wait before retrying
+
+    }
+
+    std::cerr << "Failed to open shared memory " << name << " after " << try_count << " attempts." << std::endl;
+    return -1; // Failed to open the shared memory after multiple attempts
+
+}
+
+template<typename T>
+T* Try_map_shared_memory(int fd, size_t size, int try_count, int wait_time_ms) {
+
+    for (int i = 0; i < try_count; ++i) {
+
+        void* ptr = mmap(nullptr, size, PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0);
+        if (ptr != MAP_FAILED) {
+
+            return static_cast<T*>(ptr); // Successfully mapped the shared memory
+
+        }
+
+        std::cerr << "Failed to map shared memory: " << strerror(errno) << ". Retrying in " << wait_time_ms << " ms..." << std::endl;
+        usleep(wait_time_ms * 1000); // Wait before retrying
+
+    }
+
+    std::cerr << "Failed to map shared memory after " << try_count << " attempts." << std::endl;
+    return nullptr; // Failed to map the shared memory after multiple attempts
 
 }
 
@@ -272,12 +300,23 @@ int openTCP() {
     }
 
     return 0;
-
-
-
-
 }
 
+int checkTCP() {
+
+    // Prüfen, ob die TCP/IP Verbindung zum Roboter noch aktiv ist
+    char buf[BufferSize];
+    int n = recv(TCPsock, buf, sizeof(buf), MSG_DONTWAIT | MSG_PEEK);
+    if (n == 0) {
+        std::cerr << "TCP/IP connection closed by the robot." << std::endl;
+        return -1; // Connection closed
+    } else if (n < 0 && errno != EAGAIN && errno != EWOULDBLOCK) {
+        perror("recv");
+        return -1; // Error occurred
+    }
+
+    return 0; // Connection is still active
+}
 
 int main() {   
 
@@ -297,8 +336,18 @@ int main() {
     Readodometry(shm_odom, mutex_odom); //Lese die aktuelle Position und Orientierung des Roboters aus dem Shared Memory
     ReadGoalPose(shm_goal, mutex_goal); //Lese die aktuelle Zielposition und Orientierung des Roboters aus dem Shared Memory
     ReadManualControl(shm_manual, mutex_manual); //Lese die manuelle Steuerung des Roboters aus dem Shared Memory
-    
-    //manualControl(TCPsock); //Manuelle Steuerung des Roboters über die Konsole
+
+    if(checkTCP() != 0) { 
+
+        std::cerr << "TCP/IP connection lost. Attempting to reconnect..." << std::endl;
+        close(TCPsock); // Close the old socket
+        if (openTCP() != 0) {
+            std::cerr << "Reconnection failed." << std::endl;
+        }
+    }
+    else {  
+        std::cerr << "Reconnected to the robot." << std::endl;
+         }
 
     MotionResult cmd = MotionCommands(DeltaTarget(X, Y, THETA, X_GOAL, Y_GOAL, THETA_GOAL), kp, ka, kb, Vmax, Wmax);
     
