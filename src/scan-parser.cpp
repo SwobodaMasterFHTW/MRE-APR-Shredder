@@ -446,7 +446,7 @@ int main()
 
                 std::cout
                     //<< "Measurement " << i
-                    << " Winkel: " << angle_deg << "°"
+                    << " [Scan] Winkel: " << angle_deg << "°"
                     << " | Entfernung: " << new_scan.ranges[i] << " m"
                     << " | Intensitaet: " << new_scan.intensities[i]
                     << "\n";
